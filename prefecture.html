@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduMap α版｜教科・年度選択</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <a class="logo" href="index.html">Edu<span>Map</span></a>
+  <span class="version">α版</span>
+</header>
+
+<main>
+  <a class="back" href="index.html">← 都道府県一覧へ</a>
+
+  <section class="page">
+    <div class="eyebrow">PREFECTURE</div>
+    <h1 class="page-title" id="prefTitle">読み込み中</h1>
+    <p class="description">解説を見たい教科を選択してください。</p>
+
+    <div class="subject-grid" id="subjectGrid"></div>
+    <p id="message" class="error"></p>
+  </section>
+</main>
+
+<footer>EduMap α版 ｜ 過去問解説を、みんなに。</footer>
+
+<script>
+const subjects = ["国語","数学","英語","理科","社会"];
+
+async function initialize() {
+  const params = new URLSearchParams(location.search);
+  const pref = params.get("pref");
+
+  if (!pref) {
+    document.getElementById("prefTitle").textContent = "都道府県が指定されていません";
+    return;
+  }
+
+  document.getElementById("prefTitle").textContent = pref;
+  document.title = "EduMap｜" + pref;
+
+  try {
+    const response = await fetch("articles.json");
+    if (!response.ok) throw new Error();
+
+    const articles = await response.json();
+    const grid = document.getElementById("subjectGrid");
+
+    subjects.forEach(subject => {
+      const matches = articles.filter(a =>
+        a.prefecture === pref && a.subject === subject
+      );
+
+      const link = document.createElement("a");
+      link.className = "subject";
+
+      if (matches.length > 0) {
+        link.classList.add("has-data");
+      }
+
+      const name = document.createElement("strong");
+      name.textContent = subject;
+
+      const status = document.createElement("small");
+      status.textContent = matches.length > 0
+        ? "過去問解説あり ・ " + matches.length + "年度"
+        : "解説なし";
+
+      link.append(name, status);
+
+      if (matches.length > 0) {
+        link.href = "#years-" + encodeURIComponent(subject);
+      } else {
+        link.href = "javascript:void(0)";
+        link.classList.add("disabled");
+      }
+
+      grid.appendChild(link);
+
+      if (matches.length > 0) {
+        const yearSection = document.createElement("section");
+        yearSection.className = "year-section";
+        yearSection.id = "years-" + subject;
+
+        const heading = document.createElement("h2");
+        heading.textContent = subject + "の掲載年度";
+        yearSection.appendChild(heading);
+
+        const yearList = document.createElement("div");
+        yearList.className = "year-list";
+
+        matches.sort((a,b) => b.year.localeCompare(a.year, "ja"));
+
+        matches.forEach(article => {
+          const yearLink = document.createElement("a");
+          yearLink.className = "year";
+          yearLink.textContent = article.year;
+          yearLink.href = article.path;
+          yearList.appendChild(yearLink);
+        });
+
+        yearSection.appendChild(yearList);
+        grid.after(yearSection);
+      }
+    });
+
+  } catch {
+    document.getElementById("message").textContent =
+      "記事情報を読み込めませんでした。";
+  }
+}
+
+initialize();
+</script>
+
+</body>
+</html>
